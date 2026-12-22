@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoundForge — Personal Music, BGM Studio & Security Scanner</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom dark studio scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+
+    /* Custom studio range sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-runnable-track {
+      height: 5px;
+      border-radius: 9999px;
+      background: #27272a;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 14px;
+      width: 14px;
+      border-radius: 9999px;
+      background: #22d3ee;
+      margin-top: -4.5px;
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.5);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Active step highlight pulse */
+    .step-playing {
+      box-shadow: 0 0 0 2px #22d3ee, 0 0 12px rgba(34, 211, 238, 0.65);
+    }
+
+    /* Recording pulse animation */
+    @keyframes recPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .rec-pulse {
+      animation: recPulse 1s infinite ease-in-out;
+    }
+  </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 font-sans antialiased min-h-screen flex flex-col selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Toast Notification Container (replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-emerald-500 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+          <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none">SoundForge</h1>
+          <p class="text-[11px] text-zinc-400 font-medium mt-0.5 hidden sm:block">Music, BGM Studio & Security Suite</p>
+        </div>
+      </div>
+
+      <!-- Mode Switch Tabs -->
+      <nav class="flex items-center bg-zinc-900 p-1 rounded-xl border border-zinc-800 overflow-x-auto">
+        <button
+          id="tab-btn-player"
+          onclick="switchTab('player')"
+          class="tab-btn flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 bg-cyan-500 text-zinc-950 shadow-sm whitespace-nowrap"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Music Player</span>
+        </button>
+        <button
+          id="tab-btn-studio"
+          onclick="switchTab('studio')"
+          class="tab-btn flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 text-zinc-400 hover:text-zinc-100 whitespace-nowrap"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+          <span>Band & BGM</span>
+        </button>
+        <button
+          id="tab-btn-scanner"
+          onclick="switchTab('scanner')"
+          class="tab-btn flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-150 text-zinc-400 hover:text-zinc-100 whitespace-nowrap"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>Bug & Virus Fixer</span>
+        </button>
+      </nav>
+
+      <!-- Live Status Indicators -->
+      <div class="hidden lg:flex items-center gap-2.5">
+        <div id="header-audio-status" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-400">
+          <span class="w-2 h-2 rounded-full bg-zinc-500"></span>
+          <span>Audio: Idle</span>
+        </div>
+        <div id="header-scan-status" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-400">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Scan: Clean</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: LOCAL AD-FREE MUSIC PLAYER                         -->
+    <!-- ========================================================= -->
+    <section id="tab-player" class="space-y-6">
+      <!-- Info Banner -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-900/70 border border-zinc-800/80 rounded-2xl px-4 py-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0 mt-0.5 sm:mt-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <p class="text-xs text-zinc-300 leading-relaxed">
+            <strong>100% Local &amp; Ad-Free Player:</strong> Upload your own <code class="px-1.5 py-0.5 rounded bg-zinc-800 text-cyan-300 font-mono text-[11px]">.mp3</code>, <code class="px-1.5 py-0.5 rounded bg-zinc-800 text-cyan-300 font-mono text-[11px]">.wav</code>, <code class="px-1.5 py-0.5 rounded bg-zinc-800 text-cyan-300 font-mono text-[11px]">.m4a</code>, or <code class="px-1.5 py-0.5 rounded bg-zinc-800 text-cyan-300 font-mono text-[11px]">.ogg</code> files directly from your device. Zero ads, no internet or YouTube required.
+          </p>
+        </div>
+        <button
+          onclick="clearLocalPlaylist()"
+          class="text-[11px] font-medium text-zinc-400 hover:text-rose-400 transition-colors whitespace-nowrap self-end sm:self-center"
+        >
+          Clear Playlist
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Audio Visualizer + Player Controls -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
+            <!-- Visualizer & Album Art Stage -->
+            <div class="relative w-full aspect-video bg-gradient-to-br from-zinc-950 via-zinc-900 to-zinc-950 flex flex-col items-center justify-center p-6 text-center overflow-hidden">
+              <div class="w-24 h-24 rounded-3xl bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-500/30 flex items-center justify-center shadow-lg shadow-cyan-500/10 mb-4">
+                <svg class="w-11 h-11 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+                </svg>
+              </div>
+              <p id="stage-track-name" class="text-lg sm:text-xl font-bold text-white max-w-md truncate">No song loaded</p>
+              <p id="stage-track-meta" class="text-xs text-zinc-400 mt-1">Add audio files from the right panel to start listening</p>
+
+              <!-- Hidden Native Audio Element -->
+              <audio id="local-audio-el" preload="metadata"></audio>
+            </div>
+
+            <!-- Now Playing Bar & Seekbar -->
+            <div class="p-4 sm:p-5 border-t border-zinc-800/80 space-y-4">
+              <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0">
+                  <p class="text-[11px] uppercase tracking-wider font-semibold text-cyan-400">Now Playing</p>
+                  <h2 id="now-playing-title" class="text-base sm:text-lg font-bold text-white truncate mt-0.5">Select a song</h2>
+                  <p id="now-playing-id" class="text-xs font-mono text-zinc-500 mt-0.5">Local File</p>
+                </div>
+                <span id="player-status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-800 text-zinc-300 shrink-0">
+                  Ready
+                </span>
+              </div>
+
+              <!-- Progress / Seek Bar -->
+              <div class="space-y-1.5">
+                <input
+                  id="local-seek-bar"
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="0"
+                  step="0.1"
+                  oninput="seekLocalAudio(this.value)"
+                  class="studio-slider w-full"
+                />
+                <div class="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+                  <span id="local-time-current">0:00</span>
+                  <span id="local-time-duration">0:00</span>
+                </div>
+              </div>
+
+              <!-- Transport Controls -->
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div class="flex items-center gap-2">
+                  <button
+                    id="btn-shuffle"
+                    onclick="toggleShuffle()"
+                    title="Shuffle"
+                    class="p-2.5 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white hover:border-zinc-700 transition-all"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+                    </svg>
+                  </button>
+
+                  <button
+                    onclick="playPrevTrack()"
+                    title="Previous Track"
+                    class="p-2.5 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-200 hover:text-cyan-400 hover:border-zinc-700 transition-all"
+                  >
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" />
+                    </svg>
+                  </button>
+
+                  <button
+                    id="btn-play-pause"
+                    onclick="toggleLocalPlayPause()"
+                    title="Play / Pause"
+                    class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-zinc-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/20 hover:brightness-110 active:scale-95 transition-all"
+                  >
+                    <svg id="icon-play" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M8 5v14l11-7z" />
+                    </svg>
+                    <svg id="icon-pause" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+                    </svg>
+                    <span id="label-play-pause">Play</span>
+                  </button>
+
+                  <button
+                    onclick="playNextTrack()"
+                    title="Next Track"
+                    class="p-2.5 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-200 hover:text-cyan-400 hover:border-zinc-700 transition-all"
+                  >
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+                    </svg>
+                  </button>
+
+                  <button
+                    id="btn-loop"
+                    onclick="toggleLoop()"
+                    title="Loop Track"
+                    class="p-2.5 rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white hover:border-zinc-700 transition-all"
+                  >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </button>
+                </div>
+
+                <!-- Player Volume -->
+                <div class="flex items-center gap-2.5 w-full sm:w-40">
+                  <svg class="w-4 h-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z" />
+                  </svg>
+                  <input
+                    id="local-volume"
+                    type="range"
+                    min="0"
+                    max="100"
+                    value="80"
+                    oninput="setLocalVolume(this.value)"
+                    class="studio-slider w-full"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Add Local Audio Files + Playlist -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- Upload Audio Files Card -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">Add Your Own Songs</h3>
+              <span class="text-[11px] text-zinc-500">Multi-file supported</span>
+            </div>
+            <label
+              id="audio-dropzone"
+              class="flex flex-col items-center justify-center gap-2 px-4 py-6 border-2 border-dashed border-zinc-700 hover:border-cyan-500/70 rounded-xl bg-zinc-950/60 cursor-pointer transition-colors text-center"
+            >
+              <svg class="w-7 h-7 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z" />
+              </svg>
+              <span class="text-xs font-semibold text-zinc-200">Click to select or drag &amp; drop songs</span>
+              <span class="text-[11px] text-zinc-500">MP3, WAV, M4A, OGG, FLAC</span>
+              <input
+                id="local-audio-input"
+                type="file"
+                accept="audio/*"
+                multiple
+                class="hidden"
+                onchange="handleLocalAudioUpload(event)"
+              />
+            </label>
+          </div>
+
+          <!-- Playlist List -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between gap-2">
+              <h3 class="text-sm font-semibold text-white">Your Songs</h3>
+              <span id="playlist-count" class="text-xs font-mono text-zinc-400">0 songs</span>
+            </div>
+            <!-- Search / Filter Playlist -->
+            <div class="px-4 py-2.5 border-b border-zinc-800/70 bg-zinc-950/50">
+              <input
+                id="playlist-search"
+                type="text"
+                oninput="renderPlaylist()"
+                placeholder="Search songs by name…"
+                class="w-full px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 placeholder-zinc-500 focus:outline-none focus:border-cyan-500 transition-colors"
+              />
+            </div>
+            <ul id="playlist-items" class="divide-y divide-zinc-800/70 max-h-[360px] overflow-y-auto">
+              <!-- Populated dynamically via JS -->
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: COPYRIGHT-FREE BAND & BGM STUDIO                   -->
+    <!-- ========================================================= -->
+    <section id="tab-studio" class="hidden space-y-6">
+      <!-- Transport Bar -->
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <!-- Play / Stop / Record -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button
+              id="studio-play-btn"
+              onclick="toggleSequencer()"
+              class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 text-zinc-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-emerald-500/20 hover:brightness-110 active:scale-95 transition-all"
+            >
+              <svg id="studio-play-icon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <svg id="studio-stop-icon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 6h12v12H6z" />
+              </svg>
+              <span id="studio-play-label">Play Beat</span>
+            </button>
+
+            <button
+              id="studio-rec-btn"
+              onclick="toggleRecording()"
+              class="px-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 text-zinc-200 hover:border-rose-500/60 hover:text-rose-400 font-semibold text-sm flex items-center gap-2 transition-all"
+            >
+              <span id="rec-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              <span id="rec-label">Record BGM</span>
+            </button>
+
+            <a
+              id="download-bgm-link"
+              class="hidden px-4 py-2.5 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 font-semibold text-sm flex items-center gap-2 transition-all"
+              download="my-soundforge-bgm.webm"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              Download .webm
+            </a>
+          </div>
+
+          <!-- BPM & Master Volume -->
+          <div class="flex flex-wrap items-center gap-5">
+            <div class="flex items-center gap-3">
+              <label for="bpm-slider" class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">BPM</label>
+              <input
+                id="bpm-slider"
+                type="range"
+                min="60"
+                max="180"
+                value="96"
+                oninput="updateBPM(this.value)"
+                class="studio-slider w-28 sm:w-32"
+              />
+              <span id="bpm-value" class="font-mono text-sm font-bold text-cyan-400 w-9 text-right">96</span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <label for="master-vol" class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Master</label>
+              <input
+                id="master-vol"
+                type="range"
+                min="0"
+                max="100"
+                value="80"
+                oninput="updateMasterVolume(this.value)"
+                class="studio-slider w-24 sm:w-28"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Presets & Save Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-zinc-800/80">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-zinc-500 font-medium mr-1">Presets:</span>
+            <button onclick="loadBuiltInPreset('lofi')" class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-cyan-500/60 text-xs font-medium text-zinc-200 transition-colors">Lo-Fi Chill</button>
+            <button onclick="loadBuiltInPreset('synthwave')" class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-cyan-500/60 text-xs font-medium text-zinc-200 transition-colors">Synthwave</button>
+            <button onclick="loadBuiltInPreset('ambient')" class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-cyan-500/60 text-xs font-medium text-zinc-200 transition-colors">Ambient Pad</button>
+            <button onclick="loadBuiltInPreset('boombap')" class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-cyan-500/60 text-xs font-medium text-zinc-200 transition-colors">Boom Bap</button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button onclick="saveUserBeat()" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 text-xs font-semibold transition-colors">Save Beat</button>
+            <button onclick="loadUserBeat()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition-colors">Load Saved</button>
+            <button onclick="clearGrid()" class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 hover:border-rose-500/50 text-zinc-400 hover:text-rose-400 text-xs font-semibold transition-colors">Clear Grid</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 16-Step Drum & Bass Sequencer -->
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
+        <div class="px-4 sm:px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold text-white">16-Step Band Sequencer & Mixer</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Click steps to compose your loop. Use Mute (M) and Solo (S) to shape the mix.</p>
+          </div>
+          <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-[11px] font-semibold border border-emerald-500/20">
+            100% Copyright-Free
+          </span>
+        </div>
+
+        <div class="p-4 sm:p-5 overflow-x-auto">
+          <div id="sequencer-grid" class="min-w-[820px] space-y-2.5">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Chord Pads / Piano Synth -->
+      <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-white">Live Chord Pads (Warm Poly Synth)</h2>
+            <p class="text-[11px] text-zinc-400 mt-0.5">Click any pad or press keyboard keys <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono text-[10px]">A</kbd> – <kbd class="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200 font-mono text-[10px]">K</kbd> while recording your BGM.</p>
+          </div>
+          <span class="text-xs font-mono text-zinc-500">Keys: A S D F G H J K</span>
+        </div>
+
+        <div id="chord-pads" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: BUG & VIRUS FIXER (CLIENT-SIDE SECURITY SCANNER)   -->
+    <!-- ========================================================= -->
+    <section id="tab-scanner" class="hidden space-y-6">
+      <!-- Honest Client-Side Disclaimer Banner -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-900/80 border border-amber-500/30 rounded-2xl px-4 py-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="p-1.5 rounded-lg bg-amber-500/15 text-amber-400 shrink-0 mt-0.5 sm:mt-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          </div>
+          <p class="text-xs text-zinc-300 leading-relaxed">
+            <strong>Browser-Safe Static Scanner:</strong> Scans pasted code or uploaded text/script files 100% locally in your browser for malware-like patterns, XSS risks, leaked keys, and common bugs. This is not an OS-level antivirus.
+          </p>
+        </div>
+        <button
+          onclick="loadSampleRiskyCode()"
+          class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-cyan-300 whitespace-nowrap self-end sm:self-center transition-colors"
+        >
+          Load Sample Code
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left Column: Code Input / Drag-and-Drop Upload -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-white">Code & Script Scanner</h2>
+                <p class="text-[11px] text-zinc-400 mt-0.5">Paste HTML, JS, CSS, JSON, or Python — or drop a local file below.</p>
+              </div>
+              <span id="scanner-filename-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-full bg-zinc-950 border border-zinc-800 text-zinc-400">
+                snippet.js
+              </span>
+            </div>
+
+            <!-- Drag & Drop File Zone -->
+            <label
+              id="scanner-dropzone"
+              class="flex flex-col items-center justify-center gap-1.5 px-4 py-5 border-2 border-dashed border-zinc-700 hover:border-cyan-500/70 rounded-xl bg-zinc-950/60 cursor-pointer transition-colors text-center"
+            >
+              <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+              <span class="text-xs font-semibold text-zinc-200">Click to upload or drag &amp; drop a file</span>
+              <span class="text-[11px] text-zinc-500">.js, .html, .css, .json, .txt, .py</span>
+              <input id="scanner-file-input" type="file" accept=".js,.html,.htm,.css,.json,.txt,.py,.ts" class="hidden" onchange="handleScannerFileSelect(event)" />
+            </label>
+
+            <!-- Code Textarea -->
+            <textarea
+              id="scanner-code-input"
+              rows="12"
+              spellcheck="false"
+              placeholder="// Paste your script, HTML, CSS, or JSON here to scan for security risks and bugs..."
+              class="w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-cyan-500 transition-colors leading-relaxed resize-y"
+            ></textarea>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  onclick="runSecurityScan()"
+                  class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-zinc-950 font-bold text-sm flex items-center gap-2 shadow-lg shadow-cyan-500/20 hover:brightness-110 active:scale-95 transition-all"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                  Scan Code
+                </button>
+                <button
+                  onclick="autoFixSafeIssues()"
+                  class="px-4 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 font-semibold text-xs sm:text-sm transition-colors"
+                >
+                  Auto-Fix Safe Issues
+                </button>
+                <button
+                  onclick="downloadCleanedCode()"
+                  class="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-semibold text-xs sm:text-sm transition-colors"
+                >
+                  Download Cleaned
+                </button>
+              </div>
+              <button
+                onclick="clearScanner()"
+                class="px-3 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-rose-400 transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+
+          <!-- Scan Results List -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="px-4 sm:px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Detailed Findings</h3>
+              <span id="findings-count-label" class="text-xs font-mono text-zinc-400">No scan run yet</span>
+            </div>
+            <div id="scanner-findings-list" class="divide-y divide-zinc-800/70 max-h-[380px] overflow-y-auto p-4 text-xs text-zinc-400">
+              Paste code or upload a file and click <strong class="text-zinc-200">Scan Code</strong> to inspect for security risks and bugs.
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Health Score + Privacy/Storage Inspector + Scan History -->
+        <div class="lg:col-span-5 space-y-4">
+          <!-- Health Score Card -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-[11px] uppercase tracking-wider font-semibold text-zinc-400">Safety &amp; Health Score</p>
+                <h3 id="health-score-grade" class="text-lg font-bold text-white mt-0.5">Ready to Scan</h3>
+              </div>
+              <div id="health-score-circle" class="w-16 h-16 rounded-2xl bg-zinc-950 border-2 border-zinc-700 flex items-center justify-center">
+                <span id="health-score-value" class="text-2xl font-mono font-bold text-zinc-300">--</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+              <div class="bg-rose-500/10 border border-rose-500/25 rounded-xl p-2.5">
+                <p id="count-critical" class="text-lg font-mono font-bold text-rose-400">0</p>
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-rose-300/80">Critical</p>
+              </div>
+              <div class="bg-amber-500/10 border border-amber-500/25 rounded-xl p-2.5">
+                <p id="count-warning" class="text-lg font-mono font-bold text-amber-400">0</p>
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-amber-300/80">Warning</p>
+              </div>
+              <div class="bg-cyan-500/10 border border-cyan-500/25 rounded-xl p-2.5">
+                <p id="count-info" class="text-lg font-mono font-bold text-cyan-400">0</p>
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-cyan-300/80">Info</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Browser Privacy & Storage Health Check -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 shadow-xl space-y-3.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Browser Privacy &amp; Storage</h3>
+              <button onclick="refreshStorageInspector()" class="text-[11px] font-medium text-cyan-400 hover:text-cyan-300">Refresh</button>
+            </div>
+            <div id="storage-stats" class="grid grid-cols-2 gap-2 text-xs">
+              <!-- Populated by JS -->
+            </div>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button
+                onclick="exportBackupJSON()"
+                class="flex-1 px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/25 text-xs font-semibold transition-colors"
+              >
+                Export Backup JSON
+              </button>
+              <button
+                onclick="clearScanHistory()"
+                class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-semibold transition-colors"
+              >
+                Clear History
+              </button>
+              <button
+                onclick="resetAllAppData()"
+                class="px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-300 hover:bg-rose-500/25 text-xs font-semibold transition-colors"
+              >
+                Safe Reset
+              </button>
+            </div>
+          </div>
+
+          <!-- Persistent Scan History -->
+          <div class="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
+            <div class="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
+              <h3 class="text-sm font-semibold text-white">Scan History</h3>
+              <span id="scan-history-count" class="text-xs font-mono text-zinc-400">0 scans</span>
+            </div>
+            <ul id="scan-history-list" class="divide-y divide-zinc-800/70 max-h-[260px] overflow-y-auto">
+              <!-- Populated dynamically via JS -->
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-zinc-800/80 py-4 text-center text-[11px] text-zinc-500">
+    SoundForge Personal Studio &bull; 100% local audio playback, BGM creation, and browser-safe scanning.
+  </footer>
+
+  <script>
+    /* =====================================================================
+     * 2. LOCAL AD-FREE MUSIC PLAYER (FILE UPLOAD, DRAG & DROP, SEEKING)
+     * ===================================================================== */
+    let playlist = []; // Each item: { name, sizeText, type, url }
+    let currentTrackIndex = -1;
+    let isShuffle = false;
+    let isLoop = false;
+
+    function getAudioEl() {
+      return document.getElementById('local-audio-el');
+    }
+
+    function formatTime(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+      const mins = Math.floor(seconds / 60);
+      const secs = Math.floor(seconds % 60);
+      return `${mins}:${String(secs).padStart(2, '0')}`;
+    }
+
+    function formatFileSize(bytes) {
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+      return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function handleLocalAudioUpload(event) {
+      const files = Array.from(event.target.files || []);
+      addAudioFiles(files);
+      event.target.value = '';
+    }
+
+    function addAudioFiles(files) {
+      const audioFiles = files.filter((f) => f.type.startsWith('audio/') || /\.(mp3|wav|m4a|ogg|flac|aac|webm)$/i.test(f.name));
+      if (audioFiles.length === 0) {
+        showToast('Please select valid audio files (.mp3, .wav, .m4a, .ogg)', 'error');
+        return;
+      }
+
+      const wasEmpty = playlist.length === 0;
+      audioFiles.forEach((file) => {
+        const cleanName = file.name.replace(/\.[^/.]+$/, '');
+        playlist.push({
+          name: cleanName,
+          sizeText: formatFileSize(file.size),
+          type: (file.name.split('.').pop() || 'AUDIO').toUpperCase(),
+          url: URL.createObjectURL(file),
+        });
+      });
+
+      renderPlaylist();
+      if (wasEmpty) {
+        loadTrack(0, true);
+      }
+      showToast(`Added ${audioFiles.length} song${audioFiles.length === 1 ? '' : 's'} to your player`, 'success');
+    }
+
+    function clearLocalPlaylist() {
+      const audio = getAudioEl();
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+      }
+      playlist.forEach((t) => URL.revokeObjectURL(t.url));
+      playlist = [];
+      currentTrackIndex = -1;
+      renderPlaylist();
+      updateNowPlayingUI();
+      updateHeaderAudioStatus('Idle', false);
+      showToast('Playlist cleared', 'info');
+    }
+
+    function deleteTrack(index, event) {
+      event.stopPropagation();
+      const removed = playlist[index];
+      if (removed) URL.revokeObjectURL(removed.url);
+      playlist.splice(index, 1);
+
+      if (playlist.length === 0) {
+        clearLocalPlaylist();
+        return;
+      }
+      if (index === currentTrackIndex) {
+        currentTrackIndex = Math.min(index, playlist.length - 1);
+        loadTrack(currentTrackIndex, false);
+      } else if (index < currentTrackIndex) {
+        currentTrackIndex--;
+      }
+      renderPlaylist();
+      showToast('Song removed', 'info');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function renderPlaylist() {
+      const list = document.getElementById('playlist-items');
+      const count = document.getElementById('playlist-count');
+      const query = (document.getElementById('playlist-search')?.value || '').trim().toLowerCase();
+      count.textContent = `${playlist.length} song${playlist.length === 1 ? '' : 's'}`;
+
+      const filtered = playlist
+        .map((track, idx) => ({ track, idx }))
+        .filter(({ track }) => !query || track.name.toLowerCase().includes(query) || track.type.toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        const msg = playlist.length === 0
+          ? 'No songs added yet. Upload audio files above!'
+          : `No songs match "${escapeHtml(query)}".`;
+        list.innerHTML = `<li class="px-4 py-8 text-center text-xs text-zinc-500">${msg}</li>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(({ track, idx }) => {
+        const isActive = idx === currentTrackIndex;
+        return `
+          <li
+            onclick="loadTrack(${idx}, true)"
+            class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer transition-colors ${isActive ? 'bg-cyan-500/10 border-l-2 border-cyan-400' : 'hover:bg-zinc-800/60 border-l-2 border-transparent'}"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-5 text-xs font-mono ${isActive ? 'text-cyan-400 font-bold' : 'text-zinc-500'}">
+                ${String(idx + 1).padStart(2, '0')}
+              </span>
+              <div class="min-w-0">
+                <p class="text-sm font-medium truncate ${isActive ? 'text-cyan-300' : 'text-zinc-200'}">${escapeHtml(track.name)}</p>
+                <p class="text-[11px] font-mono text-zinc-500 truncate">${track.type} &bull; ${track.sizeText}</p>
+              </div>
+            </div>
+            <button
+              onclick="deleteTrack(${idx}, event)"
+              title="Remove song"
+              class="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function updateNowPlayingUI() {
+      const track = playlist[currentTrackIndex];
+      const titleEl = document.getElementById('now-playing-title');
+      const idEl = document.getElementById('now-playing-id');
+      const stageName = document.getElementById('stage-track-name');
+      const stageMeta = document.getElementById('stage-track-meta');
+
+      if (!track) {
+        titleEl.textContent = 'Select a song';
+        idEl.textContent = 'Local File';
+        stageName.textContent = 'No song loaded';
+        stageMeta.textContent = 'Add audio files from the right panel to start listening';
+        document.getElementById('local-time-current').textContent = '0:00';
+        document.getElementById('local-time-duration').textContent = '0:00';
+        document.getElementById('local-seek-bar').value = 0;
+        return;
+      }
+
+      titleEl.textContent = track.name;
+      idEl.textContent = `${track.type} • ${track.sizeText} • Ad-Free Local`;
+      stageName.textContent = track.name;
+      stageMeta.textContent = `${track.type} • ${track.sizeText}`;
+    }
+
+    function loadTrack(index, autoplay = true) {
+      const track = playlist[index];
+      const audio = getAudioEl();
+      if (!track || !audio) return;
+      currentTrackIndex = index;
+      audio.src = track.url;
+      audio.volume = Number(document.getElementById('local-volume').value) / 100;
+      updateNowPlayingUI();
+      renderPlaylist();
+      if (autoplay) {
+        audio.play().catch(() => showToast('Click Play to start audio', 'info'));
+      }
+    }
+
+    function toggleLocalPlayPause() {
+      const audio = getAudioEl();
+      if (!audio) return;
+      if (playlist.length === 0) {
+        showToast('Upload a song first to play', 'info');
+        return;
+      }
+      if (currentTrackIndex === -1) {
+        loadTrack(0, true);
+        return;
+      }
+      if (audio.paused) {
+        audio.play().catch(() => showToast('Unable to play this audio file', 'error'));
+      } else {
+        audio.pause();
+      }
+    }
+
+    function playNextTrack() {
+      if (playlist.length === 0) return;
+      if (isShuffle && playlist.length > 1) {
+        let next = currentTrackIndex;
+        while (next === currentTrackIndex) {
+          next = Math.floor(Math.random() * playlist.length);
+        }
+        loadTrack(next, true);
+      } else {
+        loadTrack((currentTrackIndex + 1) % playlist.length, true);
+      }
+    }
+
+    function playPrevTrack() {
+      if (playlist.length === 0) return;
+      loadTrack((currentTrackIndex - 1 + playlist.length) % playlist.length, true);
+    }
+
+    function toggleShuffle() {
+      isShuffle = !isShuffle;
+      const btn = document.getElementById('btn-shuffle');
+      btn.classList.toggle('text-cyan-400', isShuffle);
+      btn.classList.toggle('border-cyan-500/60', isShuffle);
+      btn.classList.toggle('text-zinc-400', !isShuffle);
+      showToast(`Shuffle ${isShuffle ? 'enabled' : 'disabled'}`, 'info');
+    }
+
+    function toggleLoop() {
+      isLoop = !isLoop;
+      const btn = document.getElementById('btn-loop');
+      btn.classList.toggle('text-cyan-400', isLoop);
+      btn.classList.toggle('border-cyan-500/60', isLoop);
+      btn.classList.toggle('text-zinc-400', !isLoop);
+      showToast(`Loop track ${isLoop ? 'enabled' : 'disabled'}`, 'info');
+    }
+
+    function setLocalVolume(val) {
+      const audio = getAudioEl();
+      if (audio) audio.volume = Number(val) / 100;
+    }
+
+    function seekLocalAudio(percent) {
+      const audio = getAudioEl();
+      if (!audio || !Number.isFinite(audio.duration)) return;
+      audio.currentTime = (Number(percent) / 100) * audio.duration;
+    }
+
+    function switchTab(tab) {
+      const tabs = ['player', 'studio', 'scanner'];
+      const activeClasses = ['bg-cyan-500', 'text-zinc-950', 'shadow-sm'];
+      const inactiveClasses = ['text-zinc-400', 'hover:text-zinc-100'];
+
+      tabs.forEach((t) => {
+        const section = document.getElementById(`tab-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        const isActive = t === tab;
+        section.classList.toggle('hidden', !isActive);
+        if (isActive) {
+          btn.classList.add(...activeClasses);
+          btn.classList.remove(...inactiveClasses);
+        } else {
+          btn.classList.remove(...activeClasses);
+          btn.classList.add(...inactiveClasses);
+        }
+      });
+
+      if (tab === 'scanner') {
+        refreshStorageInspector();
+      }
+    }
+
+    function updateHeaderAudioStatus(text, isActive) {
+      const el = document.getElementById('header-audio-status');
+      if (!el) return;
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${isActive ? 'bg-cyan-400' : 'bg-zinc-500'}"></span><span>Audio: ${text}</span>`;
+    }
+
+    function updateHeaderScanStatus(score) {
+      const el = document.getElementById('header-scan-status');
+      if (!el) return;
+      let dot = 'bg-emerald-400';
+      let label = `Scan: ${score}/100`;
+      if (score < 60) dot = 'bg-rose-400';
+      else if (score < 85) dot = 'bg-amber-400';
+      el.innerHTML = `<span class="w-2 h-2 rounded-full ${dot}"></span><span>${label}</span>`;
+    }
+
+    /* =====================================================================
+     * 2. YOUTUBE MUSIC PLAYER & LOCALSTORAGE PLAYLIST MANAGER
+     * ===================================================================== */
+    const PLAYLIST_STORAGE_KEY = 'soundforge_yt_playlist_v1';
+    const STARTER_PLAYLIST = [
+      { id: 'jfKfPfyJRdk', title: 'Lofi Girl — beats to relax/study to' },
+      { id: '4xDzrJKXOOY', title: 'Synthwave Radio — beats to chill/game to' },
+      { id: '5qap5aO4i9A', title: 'Lofi Hip Hop Radio (Classic Mix)' },
+      { id: 'DWcJFNfaw9c', title: 'Peaceful Instrumental Study Beats' },
+    ];
+
+    let playlist = [];
+    let currentTrackIndex = 0;
+    let isShuffle = false;
+    let isLoop = false;
+    let ytPlayer = null;
+    let isYTReady = false;
+    let isYTPlaying = false;
+
+    function loadPlaylist() {
+      try {
+        const raw = localStorage.getItem(PLAYLIST_STORAGE_KEY);
+        playlist = raw ? JSON.parse(raw) : [...STARTER_PLAYLIST];
+        if (!Array.isArray(playlist) || playlist.length === 0) {
+          playlist = [...STARTER_PLAYLIST];
+        }
+      } catch {
+        playlist = [...STARTER_PLAYLIST];
+      }
+    }
+
+    function savePlaylist() {
+      localStorage.setItem(PLAYLIST_STORAGE_KEY, JSON.stringify(playlist));
+    }
+
+    function resetStarterPlaylist() {
+      playlist = [...STARTER_PLAYLIST];
+      currentTrackIndex = 0;
+      savePlaylist();
+      renderPlaylist();
+      loadTrack(0, false);
+      showToast('Starter playlist restored', 'success');
+    }
+
+    function extractYouTubeId(input) {
+      const trimmed = input.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      const patterns = [
+        /[?&]v=([a-zA-Z0-9_-]{11})/,
+        /youtu\.be\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/,
+        /youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/,
+        /youtube-nocookie\.com\/embed\/([a-zA-Z0-9_-]{11})/,
+      ];
+      for (const regex of patterns) {
+        const match = trimmed.match(regex);
+        if (match) return match[1];
+      }
+      return null;
+    }
+
+    function addTrackFromInput(event) {
+      event.preventDefault();
+      const urlInput = document.getElementById('yt-url-input');
+      const titleInput = document.getElementById('yt-title-input');
+      const videoId = extractYouTubeId(urlInput.value);
+
+      if (!videoId) {
+        showToast('Invalid YouTube URL or 11-character Video ID', 'error');
+        return;
+      }
+
+      const customTitle = titleInput.value.trim() || `YouTube Track (${videoId})`;
+      playlist.push({ id: videoId, title: customTitle });
+      savePlaylist();
+      renderPlaylist();
+
+      if (playlist.length === 1) {
+        loadTrack(0, true);
+      }
+
+      urlInput.value = '';
+      titleInput.value = '';
+      showToast('Track added to your playlist', 'success');
+    }
+
+    function deleteTrack(index, event) {
+      event.stopPropagation();
+      if (playlist.length <= 1) {
+        showToast('Keep at least one track in the playlist', 'error');
+        return;
+      }
+      playlist.splice(index, 1);
+      if (currentTrackIndex >= playlist.length) {
+        currentTrackIndex = playlist.length - 1;
+      }
+      savePlaylist();
+      renderPlaylist();
+      loadTrack(currentTrackIndex, false);
+      showToast('Track removed', 'info');
+    }
+
+    function renderPlaylist() {
+      const list = document.getElementById('playlist-items');
+      const count = document.getElementById('playlist-count');
+      const query = (document.getElementById('playlist-search')?.value || '').trim().toLowerCase();
+      count.textContent = `${playlist.length} track${playlist.length === 1 ? '' : 's'}`;
+
+      const filtered = playlist
+        .map((track, idx) => ({ track, idx }))
+        .filter(({ track }) => !query || track.title.toLowerCase().includes(query) || track.id.toLowerCase().includes(query));
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<li class="px-4 py-6 text-center text-xs text-zinc-500">No tracks match "${escapeHtml(query)}".</li>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(({ track, idx }) => {
+        const isActive = idx === currentTrackIndex;
+        return `
+          <li
+            onclick="loadTrack(${idx}, true)"
+            class="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer transition-colors ${isActive ? 'bg-cyan-500/10 border-l-2 border-cyan-400' : 'hover:bg-zinc-800/60 border-l-2 border-transparent'}"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-5 text-xs font-mono ${isActive ? 'text-cyan-400 font-bold' : 'text-zinc-500'}">
+                ${String(idx + 1).padStart(2, '0')}
+              </span>
+              <div class="min-w-0">
+                <p class="text-sm font-medium truncate ${isActive ? 'text-cyan-300' : 'text-zinc-200'}">${escapeHtml(track.title)}</p>
+                <p class="text-[11px] font-mono text-zinc-500 truncate">${track.id}</p>
+              </div>
+            </div>
+            <button
+              onclick="deleteTrack(${idx}, event)"
+              title="Remove track"
+              class="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function updateNowPlayingUI() {
+      const track = playlist[currentTrackIndex];
+      if (!track) return;
+      document.getElementById('now-playing-title').textContent = track.title;
+      document.getElementById('now-playing-id').textContent = `ID: ${track.id}`;
+    }
+
+    // Official YouTube IFrame API Ready Callback
+    function onYouTubeIframeAPIReady() {
+      const initialTrack = playlist[0] || STARTER_PLAYLIST[0];
+      ytPlayer = new YT.Player('yt-player', {
+        height: '100%',
+        width: '100%',
+        host: 'https://www.youtube-nocookie.com',
+        videoId: initialTrack.id,
+        playerVars: {
+          autoplay: 0,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+        },
+        events: {
+          onReady: (e) => {
+            isYTReady = true;
+            e.target.setVolume(Number(document.getElementById('yt-volume').value));
+            updateNowPlayingUI();
+          },
+          onStateChange: onYTStateChange,
+          onError: () => {
+            showToast('This video cannot be embedded. Skipping…', 'error');
+            playNextTrack();
+          },
+        },
+      });
+    }
+
+    function onYTStateChange(event) {
+      const badge = document.getElementById('player-status-badge');
+      const playIcon = document.getElementById('icon-play');
+      const pauseIcon = document.getElementById('icon-pause');
+      const label = document.getElementById('label-play-pause');
+
+      if (event.data === YT.PlayerState.PLAYING) {
+        isYTPlaying = true;
+        badge.textContent = 'Playing';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 shrink-0';
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        label.textContent = 'Pause';
+        updateHeaderAudioStatus('Playing', true);
+      } else if (event.data === YT.PlayerState.PAUSED) {
+        isYTPlaying = false;
+        badge.textContent = 'Paused';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-800 text-zinc-300 shrink-0';
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        label.textContent = 'Play';
+        updateHeaderAudioStatus('Paused', false);
+      } else if (event.data === YT.PlayerState.ENDED) {
+        if (isLoop) {
+          ytPlayer.seekTo(0);
+          ytPlayer.playVideo();
+        } else {
+          playNextTrack();
+        }
+      }
+    }
+
+    function loadTrack(index, autoplay = true) {
+      currentTrackIndex = index;
+      const track = playlist[index];
+      if (!track) return;
+      updateNowPlayingUI();
+      renderPlaylist();
+      if (isYTReady && ytPlayer) {
+        if (autoplay) {
+          ytPlayer.loadVideoById(track.id);
+        } else {
+          ytPlayer.cueVideoById(track.id);
+        }
+      }
+    }
+
+    function toggleYTPlayPause() {
+      if (!isYTReady || !ytPlayer) return;
+      if (isYTPlaying) {
+        ytPlayer.pauseVideo();
+      } else {
+        ytPlayer.playVideo();
+      }
+    }
+
+    function playNextTrack() {
+      if (playlist.length === 0) return;
+      if (isShuffle && playlist.length > 1) {
+        let next = currentTrackIndex;
+        while (next === currentTrackIndex) {
+          next = Math.floor(Math.random() * playlist.length);
+        }
+        loadTrack(next, true);
+      } else {
+        loadTrack((currentTrackIndex + 1) % playlist.length, true);
+      }
+    }
+
+    function playPrevTrack() {
+      if (playlist.length === 0) return;
+      loadTrack((currentTrackIndex - 1 + playlist.length) % playlist.length, true);
+    }
+
+    function toggleShuffle() {
+      isShuffle = !isShuffle;
+      const btn = document.getElementById('btn-shuffle');
+      btn.classList.toggle('text-cyan-400', isShuffle);
+      btn.classList.toggle('border-cyan-500/60', isShuffle);
+      btn.classList.toggle('text-zinc-400', !isShuffle);
+      showToast(`Shuffle ${isShuffle ? 'enabled' : 'disabled'}`, 'info');
+    }
+
+    function toggleLoop() {
+      isLoop = !isLoop;
+      const btn = document.getElementById('btn-loop');
+      btn.classList.toggle('text-cyan-400', isLoop);
+      btn.classList.toggle('border-cyan-500/60', isLoop);
+      btn.classList.toggle('text-zinc-400', !isLoop);
+      showToast(`Loop track ${isLoop ? 'enabled' : 'disabled'}`, 'info');
+    }
+
+    function setYTVolume(val) {
+      if (isYTReady && ytPlayer) {
+        ytPlayer.setVolume(Number(val));
+      }
+    }
+
+    /* =====================================================================
+     * 3. BAND & BGM STUDIO (WEB AUDIO API SEQUENCER + SYNTH + RECORDER)
+     * ===================================================================== */
+    const BEAT_STORAGE_KEY = 'soundforge_user_beat_v1';
+    const STEPS = 16;
+
+    const TRACKS = [
+      { id: 'kick', name: 'Kick', color: 'cyan', volume: 0.9, muted: false, solo: false },
+      { id: 'snare', name: 'Snare', color: 'emerald', volume: 0.75, muted: false, solo: false },
+      { id: 'hihat', name: 'Hi-Hat', color: 'amber', volume: 0.6, muted: false, solo: false },
+      { id: 'clap', name: 'Clap', color: 'violet', volume: 0.65, muted: false, solo: false },
+      { id: 'bass', name: 'Bass Synth', color: 'rose', volume: 0.8, muted: false, solo: false },
+    ];
+
+    const BASS_NOTES = [110, 110, 130.81, 130.81, 98, 98, 123.47, 110, 110, 130.81, 146.83, 130.81, 98, 82.41, 98, 110];
+
+    const BUILT_IN_PRESETS = {
+      lofi: {
+        bpm: 86,
+        grid: {
+          kick:  [1,0,0,0, 0,0,0,1, 1,0,0,0, 0,0,0,0],
+          snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+          hihat: [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,1],
+          clap:  [0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0],
+          bass:  [1,0,0,0, 0,0,1,0, 0,0,1,0, 0,0,0,0],
+        },
+      },
+      synthwave: {
+        bpm: 112,
+        grid: {
+          kick:  [1,0,0,0, 1,0,0,0, 1,0,0,0, 1,0,0,0],
+          snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+          hihat: [0,0,1,0, 0,0,1,0, 0,0,1,0, 0,0,1,0],
+          clap:  [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,1],
+          bass:  [1,1,0,1, 1,0,1,0, 1,1,0,1, 1,0,1,0],
+        },
+      },
+      ambient: {
+        bpm: 72,
+        grid: {
+          kick:  [1,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+          snare: [0,0,0,0, 0,0,0,0, 0,0,0,0, 1,0,0,0],
+          hihat: [0,0,1,0, 0,0,0,0, 0,0,1,0, 0,0,0,0],
+          clap:  [0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0],
+          bass:  [1,0,0,0, 0,0,0,0, 1,0,0,0, 0,0,0,0],
+        },
+      },
+      boombap: {
+        bpm: 94,
+        grid: {
+          kick:  [1,0,0,1, 0,0,0,0, 1,0,1,0, 0,0,0,0],
+          snare: [0,0,0,0, 1,0,0,0, 0,0,0,0, 1,0,0,0],
+          hihat: [1,0,1,0, 1,0,1,0, 1,0,1,0, 1,0,1,0],
+          clap:  [0,0,0,0, 1,0,0,1, 0,0,0,0, 1,0,0,0],
+          bass:  [1,0,0,0, 0,0,0,1, 1,0,0,0, 0,0,1,0],
+        },
+      },
+    };
+
+    const CHORD_PADS = [
+      { label: 'C Maj', key: 'A', freqs: [261.63, 329.63, 392.00] },
+      { label: 'A Min', key: 'S', freqs: [220.00, 261.63, 329.63] },
+      { label: 'F Maj', key: 'D', freqs: [174.61, 220.00, 261.63] },
+      { label: 'G Maj', key: 'F', freqs: [196.00, 246.94, 293.66] },
+      { label: 'D Min', key: 'G', freqs: [146.83, 174.61, 220.00] },
+      { label: 'E Min', key: 'H', freqs: [164.81, 196.00, 246.94] },
+      { label: 'C7',    key: 'J', freqs: [261.63, 329.63, 392.00, 466.16] },
+      { label: 'Am7',   key: 'K', freqs: [220.00, 261.63, 329.63, 392.00] },
+    ];
+
+    let gridState = JSON.parse(JSON.stringify(BUILT_IN_PRESETS.lofi.grid));
+    let bpm = BUILT_IN_PRESETS.lofi.bpm;
+    let isSeqPlaying = false;
+    let currentStep = 0;
+    let seqInterval = null;
+
+    // Web Audio API Nodes
+    let audioCtx = null;
+    let masterGain = null;
+    let mediaStreamDest = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let isRecording = false;
+
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = Number(document.getElementById('master-vol').value) / 100;
+        mediaStreamDest = audioCtx.createMediaStreamDestination();
+        masterGain.connect(audioCtx.destination);
+        masterGain.connect(mediaStreamDest);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function updateMasterVolume(val) {
+      ensureAudioContext();
+      masterGain.gain.value = Number(val) / 100;
+    }
+
+    function updateBPM(val) {
+      bpm = Number(val);
+      document.getElementById('bpm-value').textContent = bpm;
+      if (isSeqPlaying) {
+        clearInterval(seqInterval);
+        startStepTimer();
+      }
+    }
+
+    function isTrackAudible(track) {
+      const anySolo = TRACKS.some((t) => t.solo);
+      if (anySolo) return track.solo && !track.muted;
+      return !track.muted;
+    }
+
+    // Instrument Synthesizers (100% copyright-free Web Audio synthesis)
+    function playKick(vol) {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(150, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.14);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.28);
+    }
+
+    function createNoiseBuffer(duration = 0.2) {
+      const bufferSize = audioCtx.sampleRate * duration;
+      const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = Math.random() * 2 - 1;
+      }
+      return buffer;
+    }
+
+    function playSnare(vol) {
+      const now = audioCtx.currentTime;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = createNoiseBuffer(0.18);
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 900;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(vol * 0.65, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      noise.start(now);
+      noise.stop(now + 0.18);
+    }
+
+    function playHiHat(vol) {
+      const now = audioCtx.currentTime;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = createNoiseBuffer(0.06);
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'highpass';
+      filter.frequency.value = 6500;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(vol * 0.35, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      noise.start(now);
+      noise.stop(now + 0.06);
+    }
+
+    function playClap(vol) {
+      const now = audioCtx.currentTime;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = createNoiseBuffer(0.14);
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1800;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(vol * 0.55, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      noise.start(now);
+      noise.stop(now + 0.14);
+    }
+
+    function playBass(vol, step) {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const filter = audioCtx.createBiquadFilter();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = BASS_NOTES[step % BASS_NOTES.length];
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(420, now);
+      gain.gain.setValueAtTime(vol * 0.4, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+
+    function triggerTrackSound(trackId, vol, step) {
+      if (trackId === 'kick') playKick(vol);
+      else if (trackId === 'snare') playSnare(vol);
+      else if (trackId === 'hihat') playHiHat(vol);
+      else if (trackId === 'clap') playClap(vol);
+      else if (trackId === 'bass') playBass(vol, step);
+    }
+
+    function playChord(padIndex) {
+      ensureAudioContext();
+      const pad = CHORD_PADS[padIndex];
+      if (!pad) return;
+      const now = audioCtx.currentTime;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1400;
+      const gain = audioCtx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.24, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.95);
+      filter.connect(gain);
+      gain.connect(masterGain);
+
+      pad.freqs.forEach((freq) => {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        osc.connect(filter);
+        osc.start(now);
+        osc.stop(now + 1.0);
+      });
+
+      // Visual pad flash
+      const padBtn = document.getElementById(`chord-pad-${padIndex}`);
+      if (padBtn) {
+        padBtn.classList.add('border-cyan-400', 'bg-cyan-500/20', 'scale-95');
+        setTimeout(() => {
+          padBtn.classList.remove('border-cyan-400', 'bg-cyan-500/20', 'scale-95');
+        }, 180);
+      }
+    }
+
+    function startStepTimer() {
+      const stepMs = (60 / bpm / 4) * 1000;
+      seqInterval = setInterval(() => {
+        highlightStepColumn(currentStep);
+        TRACKS.forEach((track) => {
+          if (gridState[track.id][currentStep] && isTrackAudible(track)) {
+            triggerTrackSound(track.id, track.volume, currentStep);
+          }
+        });
+        currentStep = (currentStep + 1) % STEPS;
+      }, stepMs);
+    }
+
+    function highlightStepColumn(activeCol) {
+      document.querySelectorAll('[data-step-cell]').forEach((cell) => {
+        const col = Number(cell.dataset.step);
+        cell.classList.toggle('step-playing', col === activeCol);
+      });
+    }
+
+    function toggleSequencer() {
+      ensureAudioContext();
+      const iconPlay = document.getElementById('studio-play-icon');
+      const iconStop = document.getElementById('studio-stop-icon');
+      const label = document.getElementById('studio-play-label');
+
+      if (isSeqPlaying) {
+        clearInterval(seqInterval);
+        isSeqPlaying = false;
+        currentStep = 0;
+        highlightStepColumn(-1);
+        iconPlay.classList.remove('hidden');
+        iconStop.classList.add('hidden');
+        label.textContent = 'Play Beat';
+        updateHeaderAudioStatus('Idle', false);
+      } else {
+        isSeqPlaying = true;
+        currentStep = 0;
+        startStepTimer();
+        iconPlay.classList.add('hidden');
+        iconStop.classList.remove('hidden');
+        label.textContent = 'Stop Beat';
+        updateHeaderAudioStatus(`BGM (${bpm} BPM)`, true);
+      }
+    }
+
+    function toggleStep(trackId, stepIndex) {
+      gridState[trackId][stepIndex] = gridState[trackId][stepIndex] ? 0 : 1;
+      renderSequencerGrid();
+    }
+
+    function toggleMute(trackId) {
+      const t = TRACKS.find((x) => x.id === trackId);
+      if (t) t.muted = !t.muted;
+      renderSequencerGrid();
+    }
+
+    function toggleSolo(trackId) {
+      const t = TRACKS.find((x) => x.id === trackId);
+      if (t) t.solo = !t.solo;
+      renderSequencerGrid();
+    }
+
+    function setTrackVolume(trackId, val) {
+      const t = TRACKS.find((x) => x.id === trackId);
+      if (t) t.volume = Number(val) / 100;
+    }
+
+    function loadBuiltInPreset(name) {
+      const preset = BUILT_IN_PRESETS[name];
+      if (!preset) return;
+      bpm = preset.bpm;
+      document.getElementById('bpm-slider').value = bpm;
+      document.getElementById('bpm-value').textContent = bpm;
+      gridState = JSON.parse(JSON.stringify(preset.grid));
+      renderSequencerGrid();
+      if (isSeqPlaying) {
+        clearInterval(seqInterval);
+        startStepTimer();
+      }
+      showToast(`Loaded "${name.toUpperCase()}" preset`, 'success');
+    }
+
+    function clearGrid() {
+      TRACKS.forEach((t) => {
+        gridState[t.id] = Array(STEPS).fill(0);
+      });
+      renderSequencerGrid();
+      showToast('Grid cleared', 'info');
+    }
+
+    function saveUserBeat() {
+      const payload = { bpm, grid: gridState };
+      localStorage.setItem(BEAT_STORAGE_KEY, JSON.stringify(payload));
+      showToast('Custom beat saved to browser', 'success');
+    }
+
+    function loadUserBeat() {
+      try {
+        const raw = localStorage.getItem(BEAT_STORAGE_KEY);
+        if (!raw) {
+          showToast('No saved beat found yet', 'error');
+          return;
+        }
+        const data = JSON.parse(raw);
+        bpm = data.bpm || 96;
+        gridState = data.grid;
+        document.getElementById('bpm-slider').value = bpm;
+        document.getElementById('bpm-value').textContent = bpm;
+        renderSequencerGrid();
+        showToast('Loaded your saved beat', 'success');
+      } catch {
+        showToast('Failed to load saved beat', 'error');
+      }
+    }
+
+    // Live Audio Recording via MediaRecorder
+    function toggleRecording() {
+      ensureAudioContext();
+      const recBtn = document.getElementById('studio-rec-btn');
+      const recDot = document.getElementById('rec-dot');
+      const recLabel = document.getElementById('rec-label');
+      const dlLink = document.getElementById('download-bgm-link');
+
+      if (!isRecording) {
+        recordedChunks = [];
+        try {
+          mediaRecorder = new MediaRecorder(mediaStreamDest.stream);
+        } catch {
+          showToast('Audio recording is not supported in this browser', 'error');
+          return;
+        }
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        };
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+          const url = URL.createObjectURL(blob);
+          dlLink.href = url;
+          dlLink.classList.remove('hidden');
+          showToast('BGM recorded! Click "Download .webm" to save it.', 'success');
+        };
+        mediaRecorder.start();
+        isRecording = true;
+        recDot.classList.add('rec-pulse');
+        recLabel.textContent = 'Stop Recording';
+        recBtn.classList.add('border-rose-500', 'text-rose-400');
+        showToast('Recording started — play beats or chords!', 'info');
+      } else {
+        mediaRecorder.stop();
+        isRecording = false;
+        recDot.classList.remove('rec-pulse');
+        recLabel.textContent = 'Record BGM';
+        recBtn.classList.remove('border-rose-500', 'text-rose-400');
+      }
+    }
+
+    function renderSequencerGrid() {
+      const container = document.getElementById('sequencer-grid');
+      const colorMap = {
+        cyan: 'bg-cyan-400 border-cyan-300 shadow-cyan-500/40',
+        emerald: 'bg-emerald-400 border-emerald-300 shadow-emerald-500/40',
+        amber: 'bg-amber-400 border-amber-300 shadow-amber-500/40',
+        violet: 'bg-violet-400 border-violet-300 shadow-violet-500/40',
+        rose: 'bg-rose-400 border-rose-300 shadow-rose-500/40',
+      };
+
+      container.innerHTML = TRACKS.map((track) => {
+        const stepsHtml = Array.from({ length: STEPS }, (_, s) => {
+          const active = gridState[track.id][s];
+          const isBarStart = s % 4 === 0;
+          const activeStyle = active ? `${colorMap[track.color]} shadow-md` : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600';
+          return `
+            <button
+              data-step-cell="1"
+              data-step="${s}"
+              onclick="toggleStep('${track.id}', ${s})"
+              class="h-10 rounded-lg border transition-all duration-100 ${activeStyle} ${isBarStart ? 'ml-1.5' : ''}"
+              title="${track.name} — Step ${s + 1}"
+            ></button>
+          `;
+        }).join('');
+
+        return `
+          <div class="grid grid-cols-[190px_1fr] items-center gap-3">
+            <!-- Track Header & Mixer Controls -->
+            <div class="flex items-center justify-between gap-2 bg-zinc-950 border border-zinc-800/80 rounded-xl px-3 py-2">
+              <div class="min-w-0">
+                <p class="text-xs font-semibold text-zinc-200 truncate">${track.name}</p>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value="${Math.round(track.volume * 100)}"
+                  oninput="setTrackVolume('${track.id}', this.value)"
+                  class="studio-slider w-20 mt-1"
+                  title="${track.name} Volume"
+                />
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  onclick="toggleMute('${track.id}')"
+                  class="w-6 h-6 rounded-md text-[10px] font-bold border transition-colors ${track.muted ? 'bg-rose-500 text-white border-rose-400' : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-white'}"
+                  title="Mute"
+                >M</button>
+                <button
+                  onclick="toggleSolo('${track.id}')"
+                  class="w-6 h-6 rounded-md text-[10px] font-bold border transition-colors ${track.solo ? 'bg-amber-400 text-zinc-950 border-amber-300' : 'bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-white'}"
+                  title="Solo"
+                >S</button>
+              </div>
+            </div>
+
+            <!-- 16 Steps -->
+            <div class="grid grid-cols-16 gap-1.5" style="grid-template-columns: repeat(16, minmax(0, 1fr));">
+              ${stepsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChordPads() {
+      const container = document.getElementById('chord-pads');
+      container.innerHTML = CHORD_PADS.map((pad, idx) => `
+        <button
+          id="chord-pad-${idx}"
+          onclick="playChord(${idx})"
+          class="flex flex-col items-center justify-center py-4 px-2 rounded-xl bg-zinc-950 border border-zinc-800 hover:border-cyan-500/60 hover:bg-zinc-900 active:scale-95 transition-all duration-100"
+        >
+          <span class="text-sm font-bold text-white">${pad.label}</span>
+          <span class="mt-1 px-2 py-0.5 rounded bg-zinc-800 text-[10px] font-mono text-zinc-400">Key ${pad.key}</span>
+        </button>
+      `).join('');
+    }
+
+    // Keyboard Shortcuts for Live Chord Pads (A-K)
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+      if (document.getElementById('tab-studio').classList.contains('hidden')) return;
+      const key = e.key.toUpperCase();
+      const padIndex = CHORD_PADS.findIndex((p) => p.key === key);
+      if (padIndex !== -1 && !e.repeat) {
+        playChord(padIndex);
+      }
+    });
+
+    /* =====================================================================
+     * 4. BUG & VIRUS FIXER (CLIENT-SIDE STATIC SECURITY & HYGIENE SCANNER)
+     * ===================================================================== */
+    const SCAN_HISTORY_KEY = 'soundforge_scan_history_v1';
+    let currentScannerFilename = 'snippet.js';
+    let scanHistory = [];
+
+    const SCAN_RULES = [
+      {
+        severity: 'critical',
+        title: 'Dynamic Code Execution: eval()',
+        regex: /\beval\s*\(/g,
+        reason: 'eval() executes arbitrary strings as code and is a common vector for malware injection and XSS.',
+      },
+      {
+        severity: 'critical',
+        title: 'Dynamic Function Constructor',
+        regex: /\bnew\s+Function\s*\(/g,
+        reason: 'new Function() compiles arbitrary strings into executable code, similar to eval().',
+      },
+      {
+        severity: 'critical',
+        title: 'Unsafe DOM Injection: document.write()',
+        regex: /\bdocument\.write\s*\(/g,
+        reason: 'document.write() can overwrite the document and enable script injection attacks.',
+      },
+      {
+        severity: 'critical',
+        title: 'Hardcoded Secret / API Key Pattern',
+        regex: /(sk-[a-zA-Z0-9]{16,}|AIza[0-9A-Za-z\-_]{20,}|password\s*[:=]\s*['"][^'"]{4,}['"])/g,
+        reason: 'Secrets or API keys committed in client-side code can be stolen by anyone viewing the source.',
+      },
+      {
+        severity: 'critical',
+        title: 'Obfuscated Base64 Execution (atob)',
+        regex: /\batob\s*\(/g,
+        reason: 'atob() is frequently used to hide obfuscated payloads or malicious redirect URLs.',
+      },
+      {
+        severity: 'warning',
+        title: 'Potential XSS via innerHTML',
+        regex: /\.innerHTML\s*=/g,
+        reason: 'Assigning untrusted input to innerHTML can execute injected scripts. Prefer textContent when possible.',
+      },
+      {
+        severity: 'warning',
+        title: 'Inline HTML Event Handler',
+        regex: /\bon(error|load|click|mouseover)\s*=\s*['"]/gi,
+        reason: 'Inline event handlers widen the XSS attack surface and violate strict Content Security Policies.',
+      },
+      {
+        severity: 'warning',
+        title: 'External Script Tag Injection',
+        regex: /<script[^>]+src\s*=\s*['"]https?:\/\//gi,
+        reason: 'Verify that external scripts come from trusted CDNs and consider adding integrity (SRI) hashes.',
+      },
+      {
+        severity: 'warning',
+        title: 'Possible Infinite Loop (while(true))',
+        regex: /\bwhile\s*\(\s*true\s*\)/g,
+        reason: 'Unbounded while(true) loops can freeze the browser tab if a break condition is missed.',
+      },
+      {
+        severity: 'warning',
+        title: 'Loose Equality Operator (==)',
+        regex: /([^=!<>])==([^=])/g,
+        reason: 'Loose equality (==) performs type coercion and can cause subtle bugs. Prefer strict equality (===).',
+      },
+      {
+        severity: 'warning',
+        title: 'Empty catch Block',
+        regex: /\bcatch\s*(\([^)]*\))?\s*\{\s*\}/g,
+        reason: 'Empty catch blocks silently swallow errors, making debugging harder.',
+      },
+      {
+        severity: 'info',
+        title: 'Leftover debugger Statement',
+        regex: /\bdebugger\s*;?/g,
+        reason: 'debugger statements pause execution when DevTools are open and should be removed for production.',
+      },
+      {
+        severity: 'info',
+        title: 'Leftover console.log Statement',
+        regex: /\bconsole\.log\s*\(/g,
+        reason: 'Remove leftover debug logs to keep console output clean and avoid leaking sensitive data.',
+      },
+    ];
+
+    function loadScanHistory() {
+      try {
+        const raw = localStorage.getItem(SCAN_HISTORY_KEY);
+        scanHistory = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(scanHistory)) scanHistory = [];
+      } catch {
+        scanHistory = [];
+      }
+    }
+
+    function saveScanHistory() {
+      localStorage.setItem(SCAN_HISTORY_KEY, JSON.stringify(scanHistory.slice(0, 20)));
+    }
+
+    function renderScanHistory() {
+      const list = document.getElementById('scan-history-list');
+      const count = document.getElementById('scan-history-count');
+      count.textContent = `${scanHistory.length} scan${scanHistory.length === 1 ? '' : 's'}`;
+
+      if (scanHistory.length === 0) {
+        list.innerHTML = `<li class="px-4 py-5 text-center text-xs text-zinc-500">No scan history yet.</li>`;
+        return;
+      }
+
+      list.innerHTML = scanHistory.map((item) => {
+        const scoreColor = item.score >= 85 ? 'text-emerald-400' : item.score >= 60 ? 'text-amber-400' : 'text-rose-400';
+        return `
+          <li class="px-4 py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-zinc-200 truncate">${escapeHtml(item.filename)}</p>
+              <p class="text-[11px] text-zinc-500 mt-0.5">${escapeHtml(item.time)} &bull; ${item.issues} issue${item.issues === 1 ? '' : 's'}</p>
+            </div>
+            <span class="font-mono text-sm font-bold ${scoreColor} shrink-0">${item.score}/100</span>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function handleScannerFileSelect(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      readScannerFile(file);
+    }
+
+    function readScannerFile(file) {
+      currentScannerFilename = file.name || 'uploaded.txt';
+      document.getElementById('scanner-filename-badge').textContent = currentScannerFilename;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('scanner-code-input').value = String(e.target.result || '');
+        showToast(`Loaded ${currentScannerFilename}`, 'success');
+      };
+      reader.readAsText(file);
+    }
+
+    function loadSampleRiskyCode() {
+      currentScannerFilename = 'sample-risky.js';
+      document.getElementById('scanner-filename-badge').textContent = currentScannerFilename;
+      document.getElementById('scanner-code-input').value =
+`// Sample script with security risks and common bugs
+const apiKey = "sk-1234567890abcdefghijklmnop";
+debugger;
+
+function runUserScript(raw) {
+  console.log("Running input:", raw);
+  if (raw == "admin") {
+    const decoded = atob("YWxlcnQoMSk=");
+    eval(decoded);
+  }
+  try {
+    document.getElementById("out").innerHTML = raw;
+  } catch (err) {}
+}`;
+      showToast('Sample code loaded — click Scan Code', 'info');
+    }
+
+    function checkUnclosedBrackets(code) {
+      const pairs = { '(': ')', '{': '}', '[': ']' };
+      const stack = [];
+      const lines = code.split('\n');
+      for (let i = 0; i < lines.length; i++) {
+        for (const ch of lines[i]) {
+          if (pairs[ch]) stack.push({ ch, line: i + 1 });
+          else if (Object.values(pairs).includes(ch)) {
+            const last = stack[stack.length - 1];
+            if (last && pairs[last.ch] === ch) stack.pop();
+            else return { line: i + 1, message: `Unexpected closing bracket "${ch}"` };
+          }
+        }
+      }
+      if (stack.length > 0) {
+        const unclosed = stack[stack.length - 1];
+        return { line: unclosed.line, message: `Unclosed "${unclosed.ch}" bracket` };
+      }
+      return null;
+    }
+
+    function runSecurityScan() {
+      const code = document.getElementById('scanner-code-input').value;
+      if (!code.trim()) {
+        showToast('Paste code or upload a file first', 'error');
+        return;
+      }
+
+      const lines = code.split('\n');
+      const findings = [];
+
+      lines.forEach((lineText, idx) => {
+        SCAN_RULES.forEach((rule) => {
+          rule.regex.lastIndex = 0;
+          if (rule.regex.test(lineText)) {
+            findings.push({
+              severity: rule.severity,
+              title: rule.title,
+              line: idx + 1,
+              snippet: lineText.trim().slice(0, 90),
+              reason: rule.reason,
+            });
+          }
+        });
+      });
+
+      const bracketIssue = checkUnclosedBrackets(code);
+      if (bracketIssue) {
+        findings.push({
+          severity: 'warning',
+          title: bracketIssue.message,
+          line: bracketIssue.line,
+          snippet: (lines[bracketIssue.line - 1] || '').trim().slice(0, 90),
+          reason: 'Mismatched brackets or braces will cause a syntax error when running the code.',
+        });
+      }
+
+      const criticalCount = findings.filter((f) => f.severity === 'critical').length;
+      const warningCount = findings.filter((f) => f.severity === 'warning').length;
+      const infoCount = findings.filter((f) => f.severity === 'info').length;
+
+      const score = Math.max(0, 100 - criticalCount * 20 - warningCount * 8 - infoCount * 3);
+      updateScannerScoreUI(score, criticalCount, warningCount, infoCount);
+      renderFindings(findings);
+      updateHeaderScanStatus(score);
+
+      scanHistory.unshift({
+        filename: currentScannerFilename,
+        score,
+        issues: findings.length,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      saveScanHistory();
+      renderScanHistory();
+      showToast(`Scan complete — Health Score: ${score}/100`, score >= 85 ? 'success' : 'info');
+    }
+
+    function updateScannerScoreUI(score, critical, warning, info) {
+      document.getElementById('health-score-value').textContent = score;
+      document.getElementById('count-critical').textContent = critical;
+      document.getElementById('count-warning').textContent = warning;
+      document.getElementById('count-info').textContent = info;
+
+      const circle = document.getElementById('health-score-circle');
+      const val = document.getElementById('health-score-value');
+      const grade = document.getElementById('health-score-grade');
+
+      if (score >= 85) {
+        circle.className = 'w-16 h-16 rounded-2xl bg-emerald-500/10 border-2 border-emerald-400 flex items-center justify-center';
+        val.className = 'text-2xl font-mono font-bold text-emerald-400';
+        grade.textContent = 'Looks Clean';
+      } else if (score >= 60) {
+        circle.className = 'w-16 h-16 rounded-2xl bg-amber-500/10 border-2 border-amber-400 flex items-center justify-center';
+        val.className = 'text-2xl font-mono font-bold text-amber-400';
+        grade.textContent = 'Needs Review';
+      } else {
+        circle.className = 'w-16 h-16 rounded-2xl bg-rose-500/10 border-2 border-rose-400 flex items-center justify-center';
+        val.className = 'text-2xl font-mono font-bold text-rose-400';
+        grade.textContent = 'High Risk';
+      }
+    }
+
+    function renderFindings(findings) {
+      const container = document.getElementById('scanner-findings-list');
+      const label = document.getElementById('findings-count-label');
+      label.textContent = `${findings.length} finding${findings.length === 1 ? '' : 's'}`;
+
+      if (findings.length === 0) {
+        container.innerHTML = `<div class="py-6 text-center text-emerald-400 font-semibold text-xs">No suspicious patterns or common bugs detected in this snippet.</div>`;
+        return;
+      }
+
+      const badges = {
+        critical: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
+        warning: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
+        info: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/30',
+      };
+
+      container.innerHTML = findings.map((f) => `
+        <div class="py-3 first:pt-0 last:pb-0 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-full border text-[10px] uppercase font-bold ${badges[f.severity]}">${f.severity}</span>
+              <span class="text-xs font-semibold text-zinc-100">${escapeHtml(f.title)}</span>
+            </div>
+            <span class="font-mono text-[11px] text-zinc-500">Line ${f.line}</span>
+          </div>
+          <pre class="p-2 rounded-lg bg-zinc-950 border border-zinc-800/80 text-[11px] font-mono text-zinc-300 overflow-x-auto">${escapeHtml(f.snippet)}</pre>
+          <p class="text-[11px] text-zinc-400">${escapeHtml(f.reason)}</p>
+        </div>
+      `).join('');
+    }
+
+    function autoFixSafeIssues() {
+      const textarea = document.getElementById('scanner-code-input');
+      let code = textarea.value;
+      if (!code.trim()) {
+        showToast('Nothing to auto-fix yet', 'error');
+        return;
+      }
+
+      let fixes = 0;
+      const beforeDebugger = code;
+      code = code.replace(/^\s*debugger\s*;?\s*\n?/gm, '');
+      if (code !== beforeDebugger) fixes++;
+
+      const beforeConsole = code;
+      code = code.replace(/^\s*console\.log\([^)]*\)\s*;?\s*\n?/gm, '');
+      if (code !== beforeConsole) fixes++;
+
+      const beforeEq = code;
+      code = code.replace(/([^=!<>])==([^=])/g, '$1===$2');
+      if (code !== beforeEq) fixes++;
+
+      const beforeInline = code;
+      code = code.replace(/\bon(error|load|click|mouseover)\s*=\s*(['"])(.*?)\2/gi, 'data-removed-on$1=$2$3$2');
+      if (code !== beforeInline) fixes++;
+
+      textarea.value = code;
+      if (fixes > 0) {
+        showToast(`Applied ${fixes} safe auto-fix rule(s). Re-scanning…`, 'success');
+        runSecurityScan();
+      } else {
+        showToast('No safe auto-fixes needed (critical risks require manual review)', 'info');
+      }
+    }
+
+    function downloadCleanedCode() {
+      const code = document.getElementById('scanner-code-input').value;
+      if (!code.trim()) {
+        showToast('No code to download', 'error');
+        return;
+      }
+      const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cleaned-${currentScannerFilename}`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Cleaned file downloaded', 'success');
+    }
+
+    function initLocalAudioEvents() {
+      const audio = getAudioEl();
+      if (!audio) return;
+
+      const badge = document.getElementById('player-status-badge');
+      const playIcon = document.getElementById('icon-play');
+      const pauseIcon = document.getElementById('icon-pause');
+      const label = document.getElementById('label-play-pause');
+
+      audio.addEventListener('play', () => {
+        badge.textContent = 'Playing';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-400 shrink-0';
+        playIcon.classList.add('hidden');
+        pauseIcon.classList.remove('hidden');
+        label.textContent = 'Pause';
+        updateHeaderAudioStatus('Playing', true);
+      });
+
+      audio.addEventListener('pause', () => {
+        badge.textContent = 'Paused';
+        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-zinc-800 text-zinc-300 shrink-0';
+        playIcon.classList.remove('hidden');
+        pauseIcon.classList.add('hidden');
+        label.textContent = 'Play';
+        updateHeaderAudioStatus('Paused', false);
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        if (!Number.isFinite(audio.duration) || audio.duration === 0) return;
+        document.getElementById('local-time-current').textContent = formatTime(audio.currentTime);
+        document.getElementById('local-time-duration').textContent = formatTime(audio.duration);
+        document.getElementById('local-seek-bar').value = (audio.currentTime / audio.duration) * 100;
+      });
+
+      audio.addEventListener('ended', () => {
+        if (isLoop) {
+          audio.currentTime = 0;
+          audio.play().catch(() => {});
+        } else {
+          playNextTrack();
+        }
+      });
+
+      // Drag & Drop for audio files
+      const dropzone = document.getElementById('audio-dropzone');
+      if (dropzone) {
+        ['dragenter', 'dragover'].forEach((ev) => {
+          dropzone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-cyan-400', 'bg-cyan-500/10');
+          });
+        });
+        ['dragleave', 'drop'].forEach((ev) => {
+          dropzone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-cyan-400', 'bg-cyan-500/10');
+          });
+        });
+        dropzone.addEventListener('drop', (e) => {
+          const files = Array.from(e.dataTransfer?.files || []);
+          addAudioFiles(files);
+        });
+      }
+    }
+
+    /* =====================================================================
+     * 5. INITIALIZE APP
+     * ===================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      initLocalAudioEvents();
+      renderPlaylist();
+      updateNowPlayingUI();
+      renderSequencerGrid();
+      renderChordPads();
+      loadScanHistory();
+      renderScanHistory();
+      refreshStorageInspector();
+
+      // Drag & Drop handlers for Scanner
+      const dropzone = document.getElementById('scanner-dropzone');
+      if (dropzone) {
+        ['dragenter', 'dragover'].forEach((ev) => {
+          dropzone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-cyan-400', 'bg-cyan-500/10');
+          });
+        });
+        ['dragleave', 'drop'].forEach((ev) => {
+          dropzone.addEventListener(ev, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-cyan-400', 'bg-cyan-500/10');
+          });
+        });
+        dropzone.addEventListener('drop', (e) => {
+          const file = e.dataTransfer?.files?.[0];
+          if (file) readScannerFile(file);
+        });
+      }
+    });
+  </script>
+</body>
+</html>
